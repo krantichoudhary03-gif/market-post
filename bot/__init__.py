@@ -1,0 +1,1 @@
+"""Daily market post bot."""
