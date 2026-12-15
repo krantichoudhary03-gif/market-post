@@ -1,0 +1,81 @@
+name: Daily Market Post
+
+on:
+  schedule:
+    # GitHub often starts scheduled runs late, so there are a few tries.
+    # The first one that finds the closing data posts; the rest see "already posted" and stop.
+    - cron: "17 10 * * 1-5"   # 3:47 PM India time
+    - cron: "33 10 * * 1-5"   # 4:03 PM
+    - cron: "53 10 * * 1-5"   # 4:23 PM
+    - cron: "23 11 * * 1-5"   # 4:53 PM
+  workflow_dispatch:           # "Run workflow" button for testing
+    inputs:
+      dry_run:
+        description: "Test mode: sirf photos banao, Instagram par post mat karo"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-market-post
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install tools
+        run: pip install -r requirements.txt
+
+      - name: Fetch closing data and make slides
+        id: build
+        run: python -m bot.main build
+
+      - name: Save slides in this repository
+        id: save
+        if: steps.build.outputs.status == 'ready'
+        run: |
+          git config user.name "market-post-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add posts
+          git commit -m "Slides for $(TZ=Asia/Kolkata date +%F)"
+          git push
+          echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Post to Instagram
+        if: steps.build.outputs.status == 'ready'
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IMAGE_REF: ${{ steps.save.outputs.ref }}
+        run: python -m bot.main publish
+
+      - name: Save post record
+        if: always() && steps.build.outputs.status == 'ready'
+        run: |
+          git add posts
+          git diff --cached --quiet || (git commit -m "Posted $(TZ=Asia/Kolkata date +%F)" && git push)
+
+      - name: Keep Instagram login fresh (Mondays)
+        if: always()
+        continue-on-error: true
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          if [ -z "$GH_TOKEN" ] || [ -z "$IG_ACCESS_TOKEN" ]; then echo "GH_PAT not set - skipping token refresh"; exit 0; fi
+          if [ "$(TZ=Asia/Kolkata date +%u)" != "1" ]; then echo "Refresh runs on Mondays"; exit 0; fi
+          NEW=$(python -m bot.instagram refresh)
+          echo "::add-mask::$NEW"
+          gh secret set IG_ACCESS_TOKEN --body "$NEW" --repo "$GITHUB_REPOSITORY"
