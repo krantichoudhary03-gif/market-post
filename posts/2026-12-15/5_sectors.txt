@@ -1,16 +1,16 @@
 🏭 Sector Performance | 15 Dec 2026
-Aaj sabse aage Nifty IT (+0.83%), sabse peeche Nifty FMCG (-0.70%)
+Aaj sabse aage Nifty Pharma (+1.22%), sabse peeche Nifty Energy (-0.84%)
 
-🟢 Nifty IT: +0.83%
-🟢 Nifty Auto: +0.70%
-🟢 Nifty PSU Bank: +0.05%
-🔴 Nifty Infra: -0.01%
-🔴 Nifty Pharma: -0.02%
-🔴 Nifty Metal: -0.03%
-🔴 Nifty Energy: -0.31%
-🔴 Nifty Fin Service: -0.36%
-🔴 Nifty Realty: -0.49%
-🔴 Nifty FMCG: -0.70%
+🟢 Nifty Pharma: +1.22%
+🟢 Nifty Auto: +0.81%
+🟢 Nifty Infra: +0.05%
+🔴 Nifty PSU Bank: -0.03%
+🔴 Nifty IT: -0.21%
+🔴 Nifty Metal: -0.31%
+🔴 Nifty Fin Service: -0.41%
+🔴 Nifty FMCG: -0.46%
+🔴 Nifty Realty: -0.63%
+🔴 Nifty Energy: -0.84%
 
 📌 10 mein se 3 sectors green mein band hue.
 
