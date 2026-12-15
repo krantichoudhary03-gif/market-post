@@ -1,0 +1,93 @@
+name: Daily Market Post
+
+on:
+  schedule:
+    # GitHub often starts scheduled runs late (sometimes 1-2 hours), so runs start early
+    # and the bot sleeps until 3:46 PM (after the 3:45 F&O close), then posts by about 3:55 PM.
+    # Whichever run gets there first posts; the others see "already posted" and stop.
+    - cron: "43 5 * * 1-5"    # 11:13 AM India time (on 15 Dec the 1:43 PM run started 1h50m late)
+    - cron: "59 6 * * 1-5"    # 12:29 PM
+    - cron: "13 8 * * 1-5"    # 1:43 PM
+    - cron: "47 8 * * 1-5"    # 2:17 PM
+    - cron: "19 9 * * 1-5"    # 2:49 PM
+    - cron: "41 9 * * 1-5"    # 3:11 PM
+    - cron: "47 10 * * 1-5"   # 4:17 PM backup, only if the early runs failed
+    - cron: "23 11 * * 1-5"   # 4:53 PM backup
+  workflow_dispatch:           # "Run workflow" button for testing
+    inputs:
+      dry_run:
+        description: "Test mode: sirf photos banao, Instagram par post mat karo"
+        type: boolean
+        default: true
+      post_date:
+        description: "Purane din ka post (YYYY-MM-DD, jaise 2026-12-14). Aaj ke liye khali chhodo"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-market-post
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330   # an 11:13 AM run sleeps about 4.5 hours
+    env:
+      DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+      POST_DATE: ${{ inputs.post_date }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main   # latest code + post record, so a queued run never posts twice
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install tools
+        run: pip install -r requirements.txt
+
+      - name: Fetch closing data and make slides
+        id: build
+        run: python -m bot.main build
+
+      - name: Save slides in this repository
+        id: save
+        if: steps.build.outputs.status == 'ready'
+        run: |
+          git config user.name "market-post-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add posts
+          git commit -m "Slides for ${POST_DATE:-$(TZ=Asia/Kolkata date +%F)}"
+          git push
+          echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Post to Instagram
+        if: steps.build.outputs.status == 'ready'
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IMAGE_REF: ${{ steps.save.outputs.ref }}
+        run: python -m bot.main publish
+
+      - name: Save post record
+        if: always() && steps.build.outputs.status == 'ready'
+        run: |
+          git add posts
+          git diff --cached --quiet || (git commit -m "Posted ${POST_DATE:-$(TZ=Asia/Kolkata date +%F)}" && git push)
+
+      - name: Keep Instagram login fresh (Mondays)
+        if: always()
+        continue-on-error: true
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PAT }}
+        run: |
+          if [ -z "$GH_TOKEN" ] || [ -z "$IG_ACCESS_TOKEN" ]; then echo "GH_PAT not set - skipping token refresh"; exit 0; fi
+          if [ "$(TZ=Asia/Kolkata date +%u)" != "1" ]; then echo "Refresh runs on Mondays"; exit 0; fi
+          NEW=$(python -m bot.instagram refresh)
+          echo "::add-mask::$NEW"
+          gh secret set IG_ACCESS_TOKEN --body "$NEW" --repo "$GITHUB_REPOSITORY"
