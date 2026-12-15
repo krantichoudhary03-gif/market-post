@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-15",
+  "indices": {
+    "Nifty 50": 25907.8,
+    "Sensex": 84422.91,
+    "Bank Nifty": 64138.65
+  },
+  "change_pct": {
+    "Nifty 50": -0.09,
+    "Sensex": -0.21,
+    "Bank Nifty": -0.39
+  },
+  "lists": {
+    "Nifty 50": "NSE live list",
+    "Bank Nifty": "NSE live list",
+    "Sensex": "config list"
+  }
+}
