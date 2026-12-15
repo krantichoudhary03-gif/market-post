@@ -1,0 +1,45 @@
+# =====================================================================
+#  DAILY MARKET POST - SETTINGS
+#  Sirf yahi file badalni hai. GitHub par is file ko kholo, pencil (Edit)
+#  dabao, badlo, aur "Commit changes" dabao.
+# =====================================================================
+
+# Slides ke upar dikhne wala naam aur aapka Instagram handle
+brand_name: "Market Biz India"
+instagram_handle: "@marketbiz.india"
+
+# Instagram account ID (Meta app dashboard mein token ke saath dikhta hai). Khali chhodo to apne aap dhoondh lega.
+instagram_user_id: "17841435249906140"
+
+# Har post ke hashtags. Instagram ab ek post par sirf 5 hashtags allow karta hai.
+hashtags:
+  overview: ["#StockMarketIndia", "#Nifty50", "#Sensex", "#ShareMarket", "#MarketUpdate"]
+  nifty50: ["#Nifty50", "#NSE", "#TopGainers", "#StockMarketIndia", "#ShareMarket"]
+  sensex: ["#Sensex", "#BSE", "#TopGainers", "#StockMarketIndia", "#ShareMarket"]
+  banknifty: ["#BankNifty", "#BankingStocks", "#NSE", "#StockMarketIndia", "#ShareMarket"]
+  sectors: ["#SectorPerformance", "#NiftyIT", "#StockMarketIndia", "#ShareMarket", "#MarketUpdate"]
+
+# Ek post ke baad agli post kitne minute baad jaye (5 posts ek saath spam jaisi lagti hain)
+minutes_between_posts: 0.17   # about 10 seconds between the 5 posts
+
+# true = photos banenge par Instagram par post NAHI hoga (testing ke liye)
+# false = roz apne aap post hoga
+dry_run: false
+
+# ---------------------------------------------------------------------
+# Sector indices (Yahoo Finance symbols). Best/Worst sector inhi mein se.
+# ---------------------------------------------------------------------
+sectors:
+  Nifty IT: "^CNXIT"
+  Nifty Auto: "^CNXAUTO"
+  Nifty Pharma: "^CNXPHARMA"
+  Nifty FMCG: "^CNXFMCG"
+  Nifty Metal: "^CNXMETAL"
+  Nifty Realty: "^CNXREALTY"
+  Nifty PSU Bank: "^CNXPSUBANK"
+  Nifty Energy: "^CNXENERGY"
+  Nifty Media: "^CNXMEDIA"
+  Nifty Infra: "^CNXINFRA"
+  Nifty Fin Service: "NIFTY_FIN_SERVICE.NS"
+
+# Index ke shares ki list (Sensex, aur NSE list na mile to Nifty/Bank Nifty) stocks.yaml mein hai.
