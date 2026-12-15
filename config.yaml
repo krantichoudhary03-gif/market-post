@@ -5,8 +5,11 @@
 # =====================================================================
 
 # Slides ke upar dikhne wala naam aur aapka Instagram handle
-brand_name: "Market Biz"
-instagram_handle: "@marketbiz"
+brand_name: "Market Biz India"
+instagram_handle: "@marketbiz.india"
+
+# Instagram account ID (Meta app dashboard mein token ke saath dikhta hai). Khali chhodo to apne aap dhoondh lega.
+instagram_user_id: "17841435249906140"
 
 # Har post ke hashtags. Instagram ab ek post par sirf 5 hashtags allow karta hai.
 hashtags:

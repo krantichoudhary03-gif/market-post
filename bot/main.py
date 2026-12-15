@@ -86,7 +86,7 @@ def publish():
 
 	repo, ref = os.environ["GITHUB_REPOSITORY"], os.environ["IMAGE_REF"]
 	base = f"https://raw.githubusercontent.com/{repo}/{ref}/posts/{today.isoformat()}"
-	ig_id, username = instagram.account(token)
+	ig_id, username = instagram.account(token, str(cfg.get("instagram_user_id") or "").strip() or None)
 	print(f"Posting to @{username}", flush=True)
 	gap = float(cfg.get("minutes_between_posts", 2)) * 60
 	done = read_done(folder)

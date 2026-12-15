@@ -1,11 +1,16 @@
-"""Publish photos with the official Instagram API (Instagram Login, graph.instagram.com)."""
+"""Publish photos with the official Instagram API.
+
+Works with both token types: Unified login (graph.facebook.com, never expires)
+and the older Instagram login (graph.instagram.com).
+"""
 import os
 import sys
 import time
 
 import requests
 
-API = "https://graph.instagram.com/v25.0"
+HOSTS = ("https://graph.facebook.com/v25.0", "https://graph.instagram.com/v25.0")
+_api = [HOSTS[0]]
 
 
 class InstagramError(RuntimeError):
@@ -15,9 +20,9 @@ class InstagramError(RuntimeError):
 def _call(method, path, token, **params):
 	payload = {**params, "access_token": token}
 	if method == "POST":  # send in the body so long captions are safe
-		r = requests.request(method, f"{API}/{path}", data=payload, timeout=60)
+		r = requests.request(method, f"{_api[0]}/{path}", data=payload, timeout=60)
 	else:
-		r = requests.request(method, f"{API}/{path}", params=payload, timeout=60)
+		r = requests.request(method, f"{_api[0]}/{path}", params=payload, timeout=60)
 	try:
 		body = r.json()
 	except ValueError:
@@ -28,9 +33,31 @@ def _call(method, path, token, **params):
 	return body
 
 
-def account(token):
-	me = _call("GET", "me", token, fields="user_id,username")
-	return me.get("user_id") or me["id"], me.get("username", "?")
+def _find_account(token, host, ig_id):
+	if ig_id:
+		return ig_id, _call("GET", ig_id, token, fields="username").get("username", "?")
+	if "instagram" in host:
+		me = _call("GET", "me", token, fields="user_id,username")
+		return me.get("user_id") or me["id"], me.get("username", "?")
+	dbg = _call("GET", "debug_token", token, input_token=token).get("data", {})
+	for sc in dbg.get("granular_scopes", []):
+		if sc.get("scope") == "instagram_content_publish" and sc.get("target_ids"):
+			found = sc["target_ids"][0]
+			return found, _call("GET", found, token, fields="username").get("username", "?")
+	raise InstagramError("no Instagram account found for this token")
+
+
+def account(token, ig_id=None):
+	"""Find which API host the token works on, and the Instagram account it posts to."""
+	ig_id = ig_id or os.environ.get("IG_USER_ID", "").strip() or None
+	errors = []
+	for host in HOSTS:
+		_api[0] = host
+		try:
+			return _find_account(token, host, ig_id)
+		except InstagramError as e:
+			errors.append(f"{host.split('/')[2]}: {e}")
+	raise InstagramError("The Instagram token did not work. " + " | ".join(errors))
 
 
 def _wait_ready(container_id, token, label):
