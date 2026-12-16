@@ -1,0 +1,82 @@
+name: FII DII Post
+
+on:
+  schedule:
+    # NSE publishes FII/DII figures around 6-7 PM. Runs start early (GitHub is often late);
+    # the bot waits till 6:30 PM, then checks NSE every 5 minutes and posts once today's figures appear.
+    - cron: "43 11 * * 1-5"   # 5:13 PM India time
+    - cron: "29 12 * * 1-5"   # 5:59 PM
+    - cron: "11 13 * * 1-5"   # 6:41 PM
+    - cron: "13 14 * * 1-5"   # 7:43 PM
+    - cron: "47 15 * * 1-5"   # 9:17 PM backup
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Test mode: sirf photo banao, Instagram par post mat karo"
+        type: boolean
+        default: true
+      post_date:
+        description: "Purane din ka post (YYYY-MM-DD). Aaj ke liye khali chhodo"
+        type: string
+        default: ""
+      theme:
+        description: "Design: green_band (default), cream, navy"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fii-post
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
+      POST_DATE: ${{ inputs.post_date }}
+      POST_THEME: ${{ inputs.theme }}
+      POST_KIND: fii
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main   # latest code + post record, so a queued run never posts twice
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install tools
+        run: pip install -r requirements.txt
+
+      - name: Fetch FII DII data and make photo
+        id: build
+        run: python -m bot.main fii
+
+      - name: Save photo in this repository
+        id: save
+        if: steps.build.outputs.status == 'ready'
+        run: |
+          git config user.name "market-post-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add posts
+          git commit -m "FII DII photo for ${POST_DATE:-$(TZ=Asia/Kolkata date +%F)}"
+          git push
+          echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Post to Instagram
+        if: steps.build.outputs.status == 'ready'
+        env:
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IMAGE_REF: ${{ steps.save.outputs.ref }}
+        run: python -m bot.main publish
+
+      - name: Save post record
+        if: always() && steps.build.outputs.status == 'ready'
+        run: |
+          git add posts
+          git diff --cached --quiet || (git commit -m "FII DII posted ${POST_DATE:-$(TZ=Asia/Kolkata date +%F)}" && git push)
