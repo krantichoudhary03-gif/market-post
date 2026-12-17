@@ -62,3 +62,31 @@ def captions(cfg, data):
 		lines += ["", f"📌 {len(secs)} mein se {up} sectors green mein band hue."]
 		out["sectors"] = "\n".join(lines + _footer(cfg, hashtags.sectors(data)))
 	return out
+
+
+def carousel(cfg, data):
+	"""One caption for the 5-photo carousel."""
+	d, ix = data["date"], data["indices"]
+	lines = [f"📊 Share Market Closing Update | {date_text(d)}", mood(ix["Nifty 50"]["pct"]), ""]
+	for name, s in ix.items():
+		b = data["boards"][name]
+		lines.append(f"{_dot(s['pct'])} {name}: {inr(s['close'])} ({pct(s['pct'])})")
+		g, l = (b["gainers"] or [None])[0], (b["losers"] or [None])[0]
+		if g or l:
+			parts = ([f"🚀 {g['name']} {pct(g['pct'])}"] if g else []) + ([f"⬇️ {l['name']} {pct(l['pct'])}"] if l else [])
+			lines.append("   " + " | ".join(parts))
+	if data["sectors"]:
+		best, worst = data["sectors"][0], data["sectors"][-1]
+		lines += ["", f"🏆 Best sector: {best['name']} ({pct(best['pct'])})",
+				  f"📉 Worst sector: {worst['name']} ({pct(worst['pct'])})"]
+	lines += ["", "👉 Swipe karo: Nifty 50, Sensex, Bank Nifty ke top 5 gainers-losers aur saare sectors"]
+	return "\n".join(lines + _footer(cfg, hashtags.overview(data)))
+
+
+def reel(cfg, data):
+	d, ix = data["date"], data["indices"]
+	lines = [f"📊 Aaj ka Share Market 15 second mein | {date_text(d)}", mood(ix["Nifty 50"]["pct"]), ""]
+	lines += [f"{_dot(s['pct'])} {n}: {inr(s['close'])} ({pct(s['pct'])})" for n, s in ix.items()]
+	lines += ["", "📌 Poori detail hamari aaj ki carousel post mein",
+			  "📤 Share karo un doston ke saath jo share market dekhte hain"]
+	return "\n".join(lines + _footer(cfg, hashtags.reel(data)))
