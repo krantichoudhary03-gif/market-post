@@ -14,7 +14,7 @@ from pathlib import Path
 import requests
 import yaml
 
-from . import captions, close_wait, fii, instagram, market_data, slide_pages
+from . import captions, close_wait, fii, instagram, market_data, publisher, slide_pages
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -51,7 +51,7 @@ def build():
 	past = today < market_data.today_ist()
 	folder = day_dir(today)
 	done = read_done(folder)
-	if done and len(done) >= len(slide_pages.POSTS):
+	if "carousel" in done or len(done) >= len(slide_pages.POSTS):
 		output("status", "already_posted")
 		return
 	dry = os.environ.get("DRY_RUN", "").lower() == "true" or cfg.get("dry_run")
@@ -79,6 +79,8 @@ def build():
 		"lists": {k: b["list_source"] for k, b in data["boards"].items()},
 	}
 	(folder / "data.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+	if cfg.get("post_style") == "carousel":
+		publisher.prepare(cfg, data, folder)
 	print(f"\n{len(paths)} photos saved in {folder.relative_to(ROOT)}")
 	output("status", "ready")
 
@@ -106,6 +108,8 @@ def publish():
 	repo, ref = os.environ["GITHUB_REPOSITORY"], os.environ["IMAGE_REF"]
 	base = f"https://raw.githubusercontent.com/{repo}/{ref}/posts/{folder.name}"
 	print(f"Posting to @{username}", flush=True)
+	if cfg.get("post_style") == "carousel" and not os.environ.get("POST_KIND"):
+		return publisher.daily(folder, base, token, ig_id)
 	gap = float(cfg.get("minutes_between_posts", 2)) * 60
 	done = read_done(folder)
 	first = True
