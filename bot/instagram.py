@@ -60,8 +60,8 @@ def account(token, ig_id=None):
 	raise InstagramError("The Instagram token did not work. " + " | ".join(errors))
 
 
-def _wait_ready(container_id, token, label):
-	for _ in range(30):
+def _wait_ready(container_id, token, label, tries=30):
+	for _ in range(tries):
 		status = _call("GET", container_id, token, fields="status_code").get("status_code")
 		if status == "FINISHED":
 			return
@@ -79,6 +79,50 @@ def post_image(token, image_url, caption, ig_id=None):
 	media_id = _call("POST", f"{ig_id}/media_publish", token, creation_id=c["id"])["id"]
 	link = _call("GET", media_id, token, fields="permalink").get("permalink", "")
 	return media_id, link
+
+
+def _publish(token, ig_id, container_id):
+	media_id = _call("POST", f"{ig_id}/media_publish", token, creation_id=container_id)["id"]
+	return media_id, _call("GET", media_id, token, fields="permalink").get("permalink", "")
+
+
+def post_carousel(token, image_urls, caption, ig_id):
+	"""One post, up to 10 swipeable photos."""
+	kids = []
+	for u in image_urls[:10]:
+		kids.append(_call("POST", f"{ig_id}/media", token, image_url=u, is_carousel_item="true")["id"])
+	for k in kids:
+		_wait_ready(k, token, "Carousel photo")
+	c = _call("POST", f"{ig_id}/media", token, media_type="CAROUSEL", children=",".join(kids), caption=caption)
+	_wait_ready(c["id"], token, "Carousel")
+	return _publish(token, ig_id, c["id"])
+
+
+def post_reel(token, video_url, caption, ig_id, local_file=None):
+	"""Reel from a public video URL; if Instagram cannot fetch it, upload the file directly."""
+	try:
+		c = _call("POST", f"{ig_id}/media", token, media_type="REELS", video_url=video_url, caption=caption,
+				  share_to_feed="true")
+		_wait_ready(c["id"], token, "Reel", tries=60)
+	except InstagramError:
+		if not local_file:
+			raise
+		data = open(local_file, "rb").read()
+		c = _call("POST", f"{ig_id}/media", token, media_type="REELS", upload_type="resumable", caption=caption,
+				  share_to_feed="true")
+		uri = c.get("uri") or f"https://rupload.facebook.com/ig-api-upload/v25.0/{c['id']}"
+		r = requests.post(uri, data=data, timeout=300,
+						  headers={"Authorization": f"OAuth {token}", "offset": "0", "file_size": str(len(data))})
+		if r.status_code >= 400:
+			raise InstagramError(f"Reel upload failed: {r.text[:200]}")
+		_wait_ready(c["id"], token, "Reel", tries=60)
+	return _publish(token, ig_id, c["id"])
+
+
+def post_story(token, image_url, ig_id):
+	c = _call("POST", f"{ig_id}/media", token, media_type="STORIES", image_url=image_url)
+	_wait_ready(c["id"], token, "Story")
+	return _publish(token, ig_id, c["id"])
 
 
 def refresh(token):
