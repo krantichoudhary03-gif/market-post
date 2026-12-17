@@ -13,6 +13,10 @@ instagram_user_id: "17841435249906140"
 
 # Hashtags ab bot har post ke data ke hisaab se khud chunta hai (bot/hashtags.py), max 5 per post.
 
+# carousel = 5 photos ek swipe post mein + roz ek Reel + ek Story (17 Dec 2026 se)
+# single   = har photo alag post
+post_style: carousel
+
 # Ek post ke baad agli post kitne minute baad jaye (5 posts ek saath spam jaisi lagti hain)
 minutes_between_posts: 0.17   # about 10 seconds between the 5 posts
 
