@@ -43,3 +43,7 @@ def sectors(data):
 
 def fii(data):
 	return five(["#FIIDII", "#FIIData"] + BASE + ["#Nifty50"])
+
+
+def reel(data):
+	return five(["#StockMarketToday", "#Nifty50", "#Sensex"] + BASE)
