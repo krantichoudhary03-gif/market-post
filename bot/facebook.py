@@ -3,6 +3,7 @@ Runs only when the saved token can see a Facebook Page; otherwise it skips quiet
 and a Facebook problem never stops the Instagram posts."""
 import datetime as dt
 import json
+import os
 import time
 
 import requests
@@ -95,6 +96,7 @@ def share(jobs, folder, token, ig_id, cfg):
 	todo = [(k, f) for k, f in jobs if f"fb_{k}" not in done]
 	if not todo:
 		return
+	token = os.environ.get("FB_ACCESS_TOKEN", "").strip() or token  # separate Facebook token if saved
 	found = page(token, ig_id, cfg)
 	if not found:
 		return
