@@ -5,7 +5,7 @@ import time
 
 import requests
 
-from . import captions, instagram, reel
+from . import captions, facebook, instagram, reel
 from .market_data import IST
 
 
@@ -27,7 +27,7 @@ def public(url):
 	return False
 
 
-def daily(folder, base, token, ig_id):
+def daily(folder, base, token, ig_id, cfg=None):
 	"""Posts whatever is not posted yet; saves published.json after each one."""
 	done_file = folder / "published.json"
 	done = json.loads(done_file.read_text()) if done_file.exists() else {}
@@ -63,6 +63,14 @@ def daily(folder, base, token, ig_id):
 		done_file.write_text(json.dumps(done, indent=2), encoding="utf-8")
 		print(f"{key}: posted {link}", flush=True)
 		time.sleep(10)
+	fb_jobs = [("carousel", lambda pid, pt: facebook.post_photos(
+		pid, pt, [f"{base}/{p.name}" for p in photos], (folder / "carousel.txt").read_text(encoding="utf-8")))]
+	if (folder / "reel.mp4").exists():
+		fb_jobs.append(("reel", lambda pid, pt: facebook.post_reel(
+			pid, pt, folder / "reel.mp4", (folder / "reel.txt").read_text(encoding="utf-8"))))
+	if (folder / "story.jpg").exists():
+		fb_jobs.append(("story", lambda pid, pt: facebook.post_story(pid, pt, f"{base}/story.jpg")))
+	facebook.share(fb_jobs, folder, token, ig_id, cfg or {})
 	if failed:
 		raise SystemExit("Not posted: " + " | ".join(failed))
 	print("Done: carousel, Reel and Story posted.")
