@@ -17,9 +17,10 @@ def get(path, token, **params):
 
 
 def main():
-	tok = os.environ.get("IG_ACCESS_TOKEN", "").strip()
+	tok = os.environ.get("FB_ACCESS_TOKEN", "").strip() or os.environ.get("IG_ACCESS_TOKEN", "").strip()
 	if not tok:
-		sys.exit("IG_ACCESS_TOKEN is not set")
+		sys.exit("No token is set")
+	print("Checking:", "FB_ACCESS_TOKEN" if os.environ.get("FB_ACCESS_TOKEN", "").strip() else "IG_ACCESS_TOKEN")
 	me = get("me", tok, fields="id,name")
 	print("Token belongs to:", me.get("name"), me.get("id"), me.get("error", ""))
 	perms = get("me/permissions", tok)
