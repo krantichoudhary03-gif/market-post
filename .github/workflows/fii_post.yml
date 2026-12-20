@@ -72,6 +72,7 @@ jobs:
         if: steps.build.outputs.status == 'ready'
         env:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          FB_ACCESS_TOKEN: ${{ secrets.FB_ACCESS_TOKEN }}
           IMAGE_REF: ${{ steps.save.outputs.ref }}
         run: python -m bot.main publish
 
