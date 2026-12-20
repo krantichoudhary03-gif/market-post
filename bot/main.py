@@ -14,7 +14,7 @@ from pathlib import Path
 import requests
 import yaml
 
-from . import captions, close_wait, fii, instagram, market_data, publisher, slide_pages
+from . import captions, close_wait, facebook, fii, instagram, market_data, publisher, slide_pages
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -109,7 +109,7 @@ def publish():
 	base = f"https://raw.githubusercontent.com/{repo}/{ref}/posts/{folder.name}"
 	print(f"Posting to @{username}", flush=True)
 	if cfg.get("post_style") == "carousel" and not os.environ.get("POST_KIND"):
-		return publisher.daily(folder, base, token, ig_id)
+		return publisher.daily(folder, base, token, ig_id, cfg)
 	gap = float(cfg.get("minutes_between_posts", 2)) * 60
 	done = read_done(folder)
 	first = True
@@ -135,6 +135,9 @@ def publish():
 		# save after every post, so a re-run never posts the same photo twice
 		(folder / "published.json").write_text(json.dumps(done, indent=2), encoding="utf-8")
 		print(f"{photo.name}: posted {link}", flush=True)
+	facebook.share([(p.stem.split("_", 1)[1], lambda pid, pt, p=p: facebook.post_photos(
+		pid, pt, [f"{base}/{p.name}"], p.with_suffix(".txt").read_text(encoding="utf-8"))) for p in photos],
+		folder, token, ig_id, cfg)
 	print(f"Done: {len(done)} posts today.")
 
 
