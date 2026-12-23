@@ -11,7 +11,7 @@ from .text import inr
 
 VOICES = {"swara": "hi-IN-SwaraNeural", "madhur": "hi-IN-MadhurNeural"}
 DEFAULT = "swara"
-NAMES = {"Nifty 50": "निफ्टी फिफ्टी", "Sensex": "सेंसेक्स", "Bank Nifty": "बैंक निफ्टी"}
+NAMES = {"Nifty 50": "Nifty fifty", "Sensex": "Sensex", "Bank Nifty": "Bank Nifty"}
 
 
 def _p(x):
@@ -23,17 +23,18 @@ def _n(x):
 
 
 def hook_line(data):
+	"""Hinglish lines: Hindi words in Devanagari, English words in Latin, so both sound natural."""
 	p = data["indices"]["Nifty 50"]["pct"]
 	if p <= -1:
-		s = f"आज बाज़ार में भारी बिकवाली! निफ्टी पूरे {_p(p)} प्रतिशत टूट गया।"
+		s = f"आज market में भारी selling! Nifty पूरे {_p(p)} percent टूटा।"
 	elif p <= -0.3:
-		s = f"आज बाज़ार लाल निशान में फिसल गया! निफ्टी {_p(p)} प्रतिशत नीचे।"
+		s = f"आज market red में बंद हुआ! Nifty {_p(p)} percent नीचे।"
 	elif p < 0.3:
-		s = "आज बाज़ार दिन भर झूलता रहा, और आख़िर में लगभग सपाट बंद हुआ।"
+		s = "आज market दिन भर ऊपर-नीचे होता रहा, और almost flat बंद हुआ।"
 	elif p < 1:
-		s = f"आज बाज़ार में हरियाली लौटी! निफ्टी {_p(p)} प्रतिशत ऊपर।"
+		s = f"आज market green में बंद हुआ! Nifty {_p(p)} percent ऊपर।"
 	else:
-		s = f"आज बाज़ार में ज़बरदस्त तेज़ी! निफ्टी पूरे {_p(p)} प्रतिशत उछला।"
+		s = f"आज market में ज़बरदस्त तेज़ी! Nifty पूरे {_p(p)} percent उछला।"
 	return s + " चलिए, फटाफट देखते हैं।"
 
 
@@ -47,30 +48,26 @@ def index_lines(data):
 		ix, n = ixs[name], NAMES.get(name, name)
 		up = ix["chg"] >= 0
 		if k == 0:
-			verb = "चढ़कर" if up else "लुढ़ककर"
-			lines.append(f"{n} {_n(ix['chg'])} अंक {verb} {_n(ix['close'])} पर बंद हुआ।")
+			lines.append(f"{n} {_n(ix['chg'])} points {'चढ़कर' if up else 'गिरकर'} {_n(ix['close'])} पर बंद हुआ।")
 			continue
-		same = up == (first["chg"] >= 0)
 		if name == biggest and abs(ix["pct"]) > abs(first["pct"]):
-			what = "जोश" if up else "मार"
-			lines.append(f"और सबसे ज़्यादा {what} {n} में! पूरे {_n(ix['chg'])} अंक {'ऊपर' if up else 'नीचे'}।")
-		elif same:
-			lines.append(f"{n} भी {_n(ix['chg'])} अंक {'चढ़ा' if up else 'फिसला'}, {_n(ix['close'])} पर।")
+			what = "तेज़ी" if up else "मार"
+			lines.append(f"और सबसे ज़्यादा {what} {n} में, पूरे {_n(ix['chg'])} points {'up' if up else 'down'}!")
+		elif up == (first["chg"] >= 0):
+			lines.append(f"{n} भी {_n(ix['chg'])} points {'चढ़ा' if up else 'फिसला'}।")
 		else:
-			lines.append(f"वहीं {n} उलटा {_n(ix['chg'])} अंक {'चढ़ा' if up else 'गिरा'}।")
+			lines.append(f"वहीं {n} उलटा {_n(ix['chg'])} points {'ऊपर' if up else 'नीचे'} रहा।")
 	return lines
 
 
 def sector_line(data):
 	best, worst = data["sectors"][0], data["sectors"][-1]
-	return f"सेक्टर्स में {best['name']} चमका, और {worst['name']} पर सबसे ज़्यादा दबाव रहा।"
+	return f"Sectors में {best['name']} सबसे आगे रहा, और {worst['name']} सबसे पीछे।"
 
 
 def outro_line(data, star=None):
-	s = ""
-	if star:
-		s = f"आज का हीरो रहा {star['name']}, पूरे {_p(star['pct'])} प्रतिशत ऊपर! "
-	return s + "कल बाज़ार कैसा रहेगा? कमेंट में बताइए, और फ़ॉलो करना मत भूलिए!"
+	s = f"आज का hero रहा {star['name']}, {_p(star['pct'])} percent ऊपर! " if star else ""
+	return s + "कल market कैसा रहेगा? Comment में बताइए, और follow करना मत भूलिए!"
 
 
 def script(data, star=None):
@@ -94,7 +91,7 @@ def speak(lines, folder, ffmpeg, voice=DEFAULT):
 
 	async def run():
 		for i, t in enumerate(lines):
-			await edge_tts.Communicate(t, name, rate="+12%", pitch="+2Hz").save(str(folder / f"voice_{i}.mp3"))
+			await edge_tts.Communicate(t, name, rate="+15%", pitch="+2Hz").save(str(folder / f"voice_{i}.mp3"))
 
 	asyncio.run(asyncio.wait_for(run(), timeout=120))
 	return [(folder / f"voice_{i}.mp3", duration(ffmpeg, folder / f"voice_{i}.mp3")) for i in range(len(lines))]
