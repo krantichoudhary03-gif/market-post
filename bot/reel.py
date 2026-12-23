@@ -1,4 +1,4 @@
-"""Daily 9:16 Reel (Hindi voice-over, about 25-30 s) and Story picture, drawn from the same closing data."""
+"""Daily 9:16 Reel (Hindi voice-over + soft music, about 30 s) and Story picture, from the same closing data."""
 import shutil
 import subprocess
 
@@ -168,8 +168,9 @@ def make(cfg, data, folder, speak=voice.speak):
 	ff, fade = ffmpeg(), 0.4
 
 	clips = []
+	who = cfg.get("reel_voice", voice.DEFAULT)
 	try:
-		clips = speak(voice.script(data), folder, ff)
+		clips = speak(voice.script(data, all_stocks(data)[0]), folder, ff, who)
 		durs = [max(sec + 0.35, 2.4) for _, sec in clips]
 		print(f"Voice-over ready ({sum(sec for _, sec in clips):.1f} s)")
 	except Exception as e:  # no voice today: keep the Reel, silent
@@ -185,7 +186,15 @@ def make(cfg, data, folder, speak=voice.speak):
 	total = sum(durs) - fade * (len(frames) - 1)
 	for path, _ in clips:
 		cmd += ["-i", str(path)]
-	if not clips:
+	bg = None
+	if cfg.get("reel_music", True):
+		try:
+			bg = voice.music(total, folder / "music.wav")
+			cmd += ["-i", str(bg)]
+		except Exception as e:
+			print(f"Music skipped: {type(e).__name__}: {e}")
+			bg = None
+	if not clips and not bg:
 		cmd += ["-f", "lavfi", "-t", f"{total:.2f}", "-i", "anullsrc=r=48000:cl=stereo"]
 
 	n = len(frames)
@@ -198,6 +207,7 @@ def make(cfg, data, folder, speak=voice.speak):
 		chain.append(f"{prev}[s{i}]xfade=transition=smoothleft:duration={fade}:offset={offset:.2f}[v{i}]")
 		prev = f"[v{i}]"
 	chain.append(f"{prev}format=yuv420p[v]")
+	parts = []
 	if clips:
 		starts, t = [], 0.0
 		for i, d in enumerate(durs):
@@ -206,8 +216,13 @@ def make(cfg, data, folder, speak=voice.speak):
 		for k, st in enumerate(starts):
 			ms = int(st * 1000)
 			chain.append(f"[{n + k}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms}[a{k}]")
-		chain.append("".join(f"[a{k}]" for k in range(len(clips)))
-					 + f"amix=inputs={len(clips)}:normalize=0:duration=longest,apad,atrim=0:{total:.2f}[a]")
+			parts.append(f"[a{k}]")
+	if bg:
+		level = 0.16 if clips else 0.6
+		chain.append(f"[{n + len(clips)}:a]aresample=48000,aformat=channel_layouts=stereo,volume={level}[bg]")
+		parts.append("[bg]")
+	if parts:
+		chain.append("".join(parts) + f"amix=inputs={len(parts)}:normalize=0:duration=longest,apad,atrim=0:{total:.2f}[a]")
 		amap = "[a]"
 	else:
 		amap = f"{n}:a"
@@ -219,3 +234,5 @@ def make(cfg, data, folder, speak=voice.speak):
 		p.unlink()
 	for path, _ in clips:
 		path.unlink(missing_ok=True)
+	if bg:
+		bg.unlink(missing_ok=True)
