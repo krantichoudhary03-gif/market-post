@@ -17,31 +17,24 @@ def _p(x):
 def hook_line(data):
 	p = data["indices"]["Nifty 50"]["pct"]
 	if p >= 0.3:
-		return f"आज शेयर बाज़ार में तेज़ी रही! निफ्टी {_p(p)} प्रतिशत चढ़कर बंद हुआ। पूरा हाल देखिए।"
+		return f"आज निफ्टी {_p(p)} प्रतिशत चढ़ा! देखिए पूरा हाल।"
 	if p <= -0.3:
-		return f"आज शेयर बाज़ार में गिरावट रही! निफ्टी {_p(p)} प्रतिशत टूटकर बंद हुआ। पूरा हाल देखिए।"
-	move = "बढ़त" if p >= 0 else "गिरावट"
-	return f"आज शेयर बाज़ार लगभग सपाट बंद हुआ। निफ्टी में {_p(p)} प्रतिशत की हल्की {move} रही।"
+		return f"आज निफ्टी {_p(p)} प्रतिशत टूटा! देखिए पूरा हाल।"
+	return "आज बाज़ार लगभग सपाट बंद हुआ। देखिए पूरा हाल।"
 
 
 def index_line(data, name):
-	ix, b = data["indices"][name], data["boards"][name]
+	ix = data["indices"][name]
 	way = "ऊपर" if ix["chg"] >= 0 else "नीचे"
-	s = f"{NAMES.get(name, name)} {inr(ix['close'], 0)} पर बंद हुआ, {abs(ix['chg']):.0f} अंक {way}।"
-	g, l = (b["gainers"] or [None])[0], (b["losers"] or [None])[0]
-	if g:
-		s += f" सबसे ज़्यादा चढ़ा {g['name']},"
-	if l:
-		s += f" और सबसे ज़्यादा गिरा {l['name']}।"
-	return s.rstrip(",") + ("" if s.endswith("।") else "।")
+	return f"{NAMES.get(name, name)} {inr(ix['close'], 0)} पर बंद, {abs(ix['chg']):.0f} अंक {way}।"
 
 
 def sector_line(data):
 	best, worst = data["sectors"][0], data["sectors"][-1]
-	return f"सेक्टर्स में {best['name']} सबसे आगे रहा, और {worst['name']} सबसे पीछे।"
+	return f"{best['name']} सबसे आगे, {worst['name']} सबसे पीछे।"
 
 
-OUTRO = "ऐसे ही रोज़ के शेयर मार्केट अपडेट के लिए, मार्केटबिज़ इंडिया को फ़ॉलो कीजिए।"
+OUTRO = "रोज़ के मार्केट अपडेट के लिए फ़ॉलो कीजिए।"
 
 
 def script(data):
@@ -64,7 +57,7 @@ def speak(lines, folder, ffmpeg):
 
 	async def run():
 		for i, t in enumerate(lines):
-			await edge_tts.Communicate(t, VOICE, rate="+8%").save(str(folder / f"voice_{i}.mp3"))
+			await edge_tts.Communicate(t, VOICE, rate="+18%").save(str(folder / f"voice_{i}.mp3"))
 
 	asyncio.run(asyncio.wait_for(run(), timeout=120))
 	return [(folder / f"voice_{i}.mp3", duration(ffmpeg, folder / f"voice_{i}.mp3")) for i in range(len(lines))]
