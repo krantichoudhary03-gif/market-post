@@ -1,0 +1,32 @@
+name: Voice Samples
+on:
+  workflow_dispatch:
+    inputs:
+      post_date:
+        description: "Market date for the samples (YYYY-MM-DD, empty = today)"
+        required: false
+        default: ""
+permissions:
+  contents: write
+jobs:
+  samples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Make sample Reels
+        env:
+          POST_DATE: ${{ inputs.post_date }}
+        run: python -m bot.voice_samples
+      - name: Save samples
+        run: |
+          git config user.name "market-post-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add samples
+          git commit -m "Voice samples"
+          git push
