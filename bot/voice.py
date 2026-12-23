@@ -35,7 +35,7 @@ def hook_line(data):
 		s = f"आज market green में बंद हुआ! Nifty {_p(p)} percent ऊपर।"
 	else:
 		s = f"आज market में ज़बरदस्त तेज़ी! Nifty पूरे {_p(p)} percent उछला।"
-	return s + " चलिए, फटाफट देखते हैं।"
+	return s
 
 
 def index_lines(data):
@@ -67,7 +67,7 @@ def sector_line(data):
 
 def outro_line(data, star=None):
 	s = f"आज का hero रहा {star['name']}, {_p(star['pct'])} percent ऊपर! " if star else ""
-	return s + "कल market कैसा रहेगा? Comment में बताइए, और follow करना मत भूलिए!"
+	return s + "कल market कैसा रहेगा? Comment करो, और follow करो!"
 
 
 def script(data, star=None):
@@ -91,7 +91,7 @@ def speak(lines, folder, ffmpeg, voice=DEFAULT):
 
 	async def run():
 		for i, t in enumerate(lines):
-			await edge_tts.Communicate(t, name, rate="+15%", pitch="+2Hz").save(str(folder / f"voice_{i}.mp3"))
+			await edge_tts.Communicate(t, name, rate="+22%", pitch="+2Hz").save(str(folder / f"voice_{i}.mp3"))
 
 	asyncio.run(asyncio.wait_for(run(), timeout=120))
 	return [(folder / f"voice_{i}.mp3", duration(ffmpeg, folder / f"voice_{i}.mp3")) for i in range(len(lines))]
