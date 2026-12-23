@@ -170,7 +170,7 @@ def make(cfg, data, folder, speak=voice.speak):
 	clips = []
 	try:
 		clips = speak(voice.script(data), folder, ff)
-		durs = [max(sec + 0.5, 2.2) for _, sec in clips]
+		durs = [max(sec + 0.35, 2.4) for _, sec in clips]
 		print(f"Voice-over ready ({sum(sec for _, sec in clips):.1f} s)")
 	except Exception as e:  # no voice today: keep the Reel, silent
 		print(f"Voice-over skipped: {type(e).__name__}: {e}")
