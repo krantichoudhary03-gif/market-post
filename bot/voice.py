@@ -1,12 +1,16 @@
-"""Hindi voice-over for the daily Reel (free Microsoft neural voice via edge-tts).
-If the voice service fails, the Reel is still made, just without voice."""
+"""Hindi voice-over and background music for the daily Reel.
+Voice: free Microsoft neural voices via edge-tts. Music: a soft beat made in code (no copyright).
+If the voice service fails, the Reel still goes out with just the music."""
 import asyncio
+import math
 import re
 import subprocess
+import wave
 
 from .text import inr
 
-VOICE = "hi-IN-MadhurNeural"
+VOICES = {"swara": "hi-IN-SwaraNeural", "madhur": "hi-IN-MadhurNeural"}
+DEFAULT = "swara"
 NAMES = {"Nifty 50": "निफ्टी फिफ्टी", "Sensex": "सेंसेक्स", "Bank Nifty": "बैंक निफ्टी"}
 
 
@@ -14,35 +18,67 @@ def _p(x):
 	return f"{abs(x):.2f}".rstrip("0").rstrip(".")
 
 
+def _n(x):
+	return inr(abs(x), 0)
+
+
 def hook_line(data):
 	p = data["indices"]["Nifty 50"]["pct"]
-	if p >= 0.3:
-		return f"आज निफ्टी {_p(p)} प्रतिशत चढ़ा! देखिए पूरा हाल।"
-	if p <= -0.3:
-		return f"आज निफ्टी {_p(p)} प्रतिशत टूटा! देखिए पूरा हाल।"
-	return "आज बाज़ार लगभग सपाट बंद हुआ। देखिए पूरा हाल।"
+	if p <= -1:
+		s = f"आज बाज़ार में भारी बिकवाली! निफ्टी पूरे {_p(p)} प्रतिशत टूट गया।"
+	elif p <= -0.3:
+		s = f"आज बाज़ार लाल निशान में फिसल गया! निफ्टी {_p(p)} प्रतिशत नीचे।"
+	elif p < 0.3:
+		s = "आज बाज़ार दिन भर झूलता रहा, और आख़िर में लगभग सपाट बंद हुआ।"
+	elif p < 1:
+		s = f"आज बाज़ार में हरियाली लौटी! निफ्टी {_p(p)} प्रतिशत ऊपर।"
+	else:
+		s = f"आज बाज़ार में ज़बरदस्त तेज़ी! निफ्टी पूरे {_p(p)} प्रतिशत उछला।"
+	return s + " चलिए, फटाफट देखते हैं।"
 
 
-def index_line(data, name):
-	ix = data["indices"][name]
-	way = "ऊपर" if ix["chg"] >= 0 else "नीचे"
-	return f"{NAMES.get(name, name)} {inr(ix['close'], 0)} पर बंद, {abs(ix['chg']):.0f} अंक {way}।"
+def index_lines(data):
+	ixs = data["indices"]
+	names = list(ixs)
+	first = ixs[names[0]]
+	biggest = max(names[1:], key=lambda k: abs(ixs[k]["pct"])) if len(names) > 1 else None
+	lines = []
+	for k, name in enumerate(names):
+		ix, n = ixs[name], NAMES.get(name, name)
+		up = ix["chg"] >= 0
+		if k == 0:
+			verb = "चढ़कर" if up else "लुढ़ककर"
+			lines.append(f"{n} {_n(ix['chg'])} अंक {verb} {_n(ix['close'])} पर बंद हुआ।")
+			continue
+		same = up == (first["chg"] >= 0)
+		if name == biggest and abs(ix["pct"]) > abs(first["pct"]):
+			what = "जोश" if up else "मार"
+			lines.append(f"और सबसे ज़्यादा {what} {n} में! पूरे {_n(ix['chg'])} अंक {'ऊपर' if up else 'नीचे'}।")
+		elif same:
+			lines.append(f"{n} भी {_n(ix['chg'])} अंक {'चढ़ा' if up else 'फिसला'}, {_n(ix['close'])} पर।")
+		else:
+			lines.append(f"वहीं {n} उलटा {_n(ix['chg'])} अंक {'चढ़ा' if up else 'गिरा'}।")
+	return lines
 
 
 def sector_line(data):
 	best, worst = data["sectors"][0], data["sectors"][-1]
-	return f"{best['name']} सबसे आगे, {worst['name']} सबसे पीछे।"
+	return f"सेक्टर्स में {best['name']} चमका, और {worst['name']} पर सबसे ज़्यादा दबाव रहा।"
 
 
-OUTRO = "रोज़ के मार्केट अपडेट के लिए फ़ॉलो कीजिए।"
+def outro_line(data, star=None):
+	s = ""
+	if star:
+		s = f"आज का हीरो रहा {star['name']}, पूरे {_p(star['pct'])} प्रतिशत ऊपर! "
+	return s + "कल बाज़ार कैसा रहेगा? कमेंट में बताइए, और फ़ॉलो करना मत भूलिए!"
 
 
-def script(data):
+def script(data, star=None):
 	"""One line per Reel card: hook, each index, sectors (if any), outro."""
-	lines = [hook_line(data)] + [index_line(data, n) for n in data["indices"]]
+	lines = [hook_line(data)] + index_lines(data)
 	if data["sectors"]:
 		lines.append(sector_line(data))
-	return lines + [OUTRO]
+	return lines + [outro_line(data, star if star and star["pct"] > 0 else None)]
 
 
 def duration(ffmpeg, path):
@@ -51,13 +87,75 @@ def duration(ffmpeg, path):
 	return int(h) * 3600 + int(m) * 60 + float(s)
 
 
-def speak(lines, folder, ffmpeg):
+def speak(lines, folder, ffmpeg, voice=DEFAULT):
 	"""Writes voice_<i>.mp3 per line; returns list of (path, seconds)."""
 	import edge_tts
+	name = VOICES.get(voice, voice)
 
 	async def run():
 		for i, t in enumerate(lines):
-			await edge_tts.Communicate(t, VOICE, rate="+18%").save(str(folder / f"voice_{i}.mp3"))
+			await edge_tts.Communicate(t, name, rate="+12%", pitch="+2Hz").save(str(folder / f"voice_{i}.mp3"))
 
 	asyncio.run(asyncio.wait_for(run(), timeout=120))
 	return [(folder / f"voice_{i}.mp3", duration(ffmpeg, folder / f"voice_{i}.mp3")) for i in range(len(lines))]
+
+
+def music(seconds, path, bpm=100, sr=44100):
+	"""Soft, upbeat news-style bed: kick, offbeat shaker, warm chords, plucked arpeggio."""
+	import numpy as np
+	n = int(seconds * sr) + sr
+	t = np.arange(n) / sr
+	beat = 60 / bpm
+	out = np.zeros(n)
+	chords = [(57, 60, 64), (53, 57, 60), (48, 52, 55), (55, 59, 62)]  # Am F C G
+	hz = lambda m: 440 * 2 ** ((m - 69) / 12)
+	bar = 4 * beat
+	rng = np.random.default_rng(7)
+	for b in range(int(seconds / bar) + 2):
+		start = b * bar
+		notes = chords[b % 4]
+		i0, i1 = int(start * sr), min(int((start + bar) * sr), n)
+		if i0 >= n:
+			break
+		tt = t[i0:i1] - start
+		env = np.minimum(tt / 0.25, 1) * np.minimum((bar - tt) / 0.3, 1)
+		pad = sum(np.sin(2 * math.pi * hz(m) * tt) + 0.3 * np.sin(4 * math.pi * hz(m) * tt) for m in notes)
+		out[i0:i1] += 0.10 * env * pad
+		out[i0:i1] += 0.16 * env * np.sin(2 * math.pi * hz(notes[0] - 12) * tt)
+		for s8 in range(8):  # plucked arpeggio, eighth notes
+			st = start + s8 * beat / 2
+			j0 = int(st * sr)
+			if j0 >= n:
+				break
+			j1 = min(j0 + int(0.4 * sr), n)
+			ts = t[j0:j1] - st
+			m = notes[(0, 1, 2, 1)[s8 % 4]] + 12
+			out[j0:j1] += 0.09 * np.exp(-ts * 9) * np.sin(2 * math.pi * hz(m) * ts)
+		for q in range(4):
+			st = start + q * beat
+			j0 = int(st * sr)
+			if j0 >= n:
+				break
+			if q in (0, 2):  # soft kick
+				j1 = min(j0 + int(0.3 * sr), n)
+				ts = t[j0:j1] - st
+				f = 50 + 70 * np.exp(-ts * 30)
+				out[j0:j1] += 0.45 * np.exp(-ts * 12) * np.sin(2 * math.pi * np.cumsum(f) / sr)
+			k0 = int((st + beat / 2) * sr)  # offbeat shaker
+			k1 = min(k0 + int(0.06 * sr), n)
+			if k0 < n:
+				noise = rng.standard_normal(k1 - k0)
+				noise = np.diff(noise, prepend=0)
+				out[k0:k1] += 0.05 * np.exp(-(t[k0:k1] - t[k0]) * 60) * noise
+	out = out[: int(seconds * sr)]
+	fade = int(1.5 * sr)
+	out[-fade:] *= np.linspace(1, 0, fade)
+	out[: int(0.3 * sr)] *= np.linspace(0, 1, int(0.3 * sr))
+	out = out / (np.abs(out).max() or 1) * 0.89
+	pcm = (out * 32767).astype("<i2")
+	with wave.open(str(path), "wb") as w:
+		w.setnchannels(1)
+		w.setsampwidth(2)
+		w.setframerate(sr)
+		w.writeframes(pcm.tobytes())
+	return path
