@@ -1,10 +1,10 @@
-"""Daily 9:16 Reel (about 15 s, silent) and Story picture, drawn from the same closing data."""
+"""Daily 9:16 Reel (Hindi voice-over, about 25-30 s) and Story picture, drawn from the same closing data."""
 import shutil
 import subprocess
 
 from PIL import Image, ImageDraw
 
-from . import slides
+from . import slides, voice
 from .page_cover import all_stocks
 from .slides import AMBER, CARD, CARD2, LINE, MUTED, TEXT, Slide, soft, tone
 from .text import date_text, inr, mood, pct, signed
@@ -30,6 +30,34 @@ class Card(Slide):
 
 	def save(self, path):
 		self.img.resize((VW, VH), Image.LANCZOS).save(path, quality=92)
+
+
+def hook(cfg, data):
+	"""First card: the one number people care about, big, so they stop scrolling."""
+	c = Card(cfg, data["date"])
+	n = data["indices"]["Nifty 50"]
+	p = n["pct"]
+	c.text(540, 300, "AAJ KA SHARE MARKET", 42, "SemiBold", AMBER, anchor="mm")
+	c.text(540, 470, "NIFTY 50", 84, "Bold", TEXT, anchor="mm")
+	c.rect(80, 560, 1000, 960, soft(p), r=40)
+	w = c.width(pct(p), 170, "Bold")
+	x0 = 540 - (100 + 30 + w) / 2
+	c.arrow(x0, 720, 100, p >= 0, tone(p))
+	c.text(x0 + 130, 760, pct(p), 170, "Bold", tone(p), anchor="lm")
+	c.text(540, 900, f"{signed(n['chg'], 0)} pts  |  {inr(n['close'])}", 44, "SemiBold", TEXT, anchor="mm")
+	y = 1060
+	for line in c.wrap(mood(p), 64, "Bold", 940):
+		c.text(540, y, line, 64, "Bold", TEXT, anchor="mm")
+		y += 84
+	c.text(540, y + 30, "Poora hisaab, sound on karke suno", 40, "Medium", MUTED, anchor="mm")
+	y = max(y + 130, 1420)
+	others = [(k, v) for k, v in data["indices"].items() if k != "Nifty 50"]
+	for i, (name, ix) in enumerate(others[:2]):
+		x0 = 80 + i * 470
+		c.rect(x0, y, x0 + 450, y + 200, CARD)
+		c.text(x0 + 225, y + 60, name, 36, "Medium", MUTED, anchor="mm")
+		c.text(x0 + 225, y + 135, pct(ix["pct"]), 60, "Bold", tone(ix["pct"]), anchor="mm")
+	return c
 
 
 def intro(cfg, data):
@@ -125,9 +153,9 @@ def ffmpeg():
 	return imageio_ffmpeg.get_ffmpeg_exe()
 
 
-def make(cfg, data, folder):
-	"""Writes reel.mp4 and story.jpg into folder."""
-	cards = [intro(cfg, data)] + [index_card(cfg, data, n) for n in data["indices"]]
+def make(cfg, data, folder, speak=voice.speak):
+	"""Writes reel.mp4 (with Hindi voice-over when the voice service works) and story.jpg."""
+	cards = [hook(cfg, data)] + [index_card(cfg, data, n) for n in data["indices"]]
 	if data["sectors"]:
 		cards.append(sector_card(cfg, data))
 	cards.append(outro(cfg, data))
@@ -137,24 +165,57 @@ def make(cfg, data, folder):
 		card.save(p)
 		frames.append(p)
 	story(cfg, data).save(folder / "story.jpg")
+	ff, fade = ffmpeg(), 0.4
 
-	hold, fade = 3.0, 0.4
-	durs = [2.6] + [hold] * (len(frames) - 2) + [3.4]
-	cmd = [ffmpeg(), "-y", "-loglevel", "error"]
+	clips = []
+	try:
+		clips = speak(voice.script(data), folder, ff)
+		durs = [max(sec + 0.5, 2.2) for _, sec in clips]
+		print(f"Voice-over ready ({sum(sec for _, sec in clips):.1f} s)")
+	except Exception as e:  # no voice today: keep the Reel, silent
+		print(f"Voice-over skipped: {type(e).__name__}: {e}")
+		clips = []
+		durs = [2.2] + [3.0] * (len(frames) - 2) + [3.4]
+	if len(durs) != len(frames):
+		clips, durs = [], [2.2] + [3.0] * (len(frames) - 2) + [3.4]
+
+	cmd = [ff, "-y", "-loglevel", "error"]
 	for p, d in zip(frames, durs):
-		cmd += ["-loop", "1", "-framerate", "30", "-t", str(d), "-i", str(p)]
+		cmd += ["-loop", "1", "-framerate", "30", "-t", f"{d:.2f}", "-i", str(p)]
 	total = sum(durs) - fade * (len(frames) - 1)
-	cmd += ["-f", "lavfi", "-t", f"{total:.2f}", "-i", "anullsrc=r=48000:cl=stereo"]
-	chain, prev, offset = [], "[0:v]", 0.0
-	for i in range(1, len(frames)):
+	for path, _ in clips:
+		cmd += ["-i", str(path)]
+	if not clips:
+		cmd += ["-f", "lavfi", "-t", f"{total:.2f}", "-i", "anullsrc=r=48000:cl=stereo"]
+
+	n = len(frames)
+	chain = [f"[0:v]zoompan=z='min(zoom+0.0010,1.07)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+			 f":d=1:s={VW}x{VH}:fps=30,setsar=1,format=yuv420p[s0]"]
+	chain += [f"[{i}:v]fps=30,setsar=1,format=yuv420p[s{i}]" for i in range(1, n)]
+	prev, offset = "[s0]", 0.0
+	for i in range(1, n):
 		offset += durs[i - 1] - fade
-		out = f"[v{i}]"
-		chain.append(f"{prev}[{i}:v]xfade=transition=smoothleft:duration={fade}:offset={offset:.2f}{out}")
-		prev = out
+		chain.append(f"{prev}[s{i}]xfade=transition=smoothleft:duration={fade}:offset={offset:.2f}[v{i}]")
+		prev = f"[v{i}]"
 	chain.append(f"{prev}format=yuv420p[v]")
-	cmd += ["-filter_complex", ";".join(chain), "-map", "[v]", "-map", f"{len(frames)}:a",
+	if clips:
+		starts, t = [], 0.0
+		for i, d in enumerate(durs):
+			starts.append(t + (0.25 if i else 0.15))
+			t += d - fade
+		for k, st in enumerate(starts):
+			ms = int(st * 1000)
+			chain.append(f"[{n + k}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={ms}|{ms}[a{k}]")
+		chain.append("".join(f"[a{k}]" for k in range(len(clips)))
+					 + f"amix=inputs={len(clips)}:normalize=0:duration=longest,apad,atrim=0:{total:.2f}[a]")
+		amap = "[a]"
+	else:
+		amap = f"{n}:a"
+	cmd += ["-filter_complex", ";".join(chain), "-map", "[v]", "-map", amap,
 			"-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-r", "30",
-			"-c:a", "aac", "-b:a", "96k", "-shortest", "-movflags", "+faststart", str(folder / "reel.mp4")]
+			"-c:a", "aac", "-b:a", "128k", "-t", f"{total:.2f}", "-movflags", "+faststart", str(folder / "reel.mp4")]
 	subprocess.run(cmd, check=True)
 	for p in frames:
 		p.unlink()
+	for path, _ in clips:
+		path.unlink(missing_ok=True)
