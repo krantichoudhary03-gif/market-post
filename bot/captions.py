@@ -79,14 +79,18 @@ def carousel(cfg, data):
 		best, worst = data["sectors"][0], data["sectors"][-1]
 		lines += ["", f"🏆 Best sector: {best['name']} ({pct(best['pct'])})",
 				  f"📉 Worst sector: {worst['name']} ({pct(worst['pct'])})"]
-	lines += ["", "👉 Swipe karo: Nifty 50, Sensex, Bank Nifty ke top 5 gainers-losers aur saare sectors"]
+	lines += ["", "👉 Swipe karo: Nifty 50, Sensex, Bank Nifty ke top 5 gainers-losers aur saare sectors",
+			  "💬 Aapka kaunsa share aaj chala? Comment mein batao 👇"]
 	return "\n".join(lines + _footer(cfg, hashtags.overview(data)))
 
 
 def reel(cfg, data):
 	d, ix = data["date"], data["indices"]
-	lines = [f"📊 Aaj ka Share Market 15 second mein | {date_text(d)}", mood(ix["Nifty 50"]["pct"]), ""]
+	p = ix["Nifty 50"]["pct"]
+	why = "kyun gira" if p < 0 else "kyun chadha" if p > 0 else "kaisa raha"
+	lines = [f"{'📉' if p < 0 else '📈'} Nifty {pct(p)} | Aaj share market {why}? 🔊 Sound on",
+			 f"Share market news today, {date_text(d)}: {mood(p)}", ""]
 	lines += [f"{_dot(s['pct'])} {n}: {inr(s['close'])} ({pct(s['pct'])})" for n, s in ix.items()]
-	lines += ["", "📌 Poori detail hamari aaj ki carousel post mein",
+	lines += ["", "💬 Kal Nifty upar jayega ya neeche? Comment mein batao 👇",
 			  "📤 Share karo un doston ke saath jo share market dekhte hain"]
 	return "\n".join(lines + _footer(cfg, hashtags.reel(data)))
