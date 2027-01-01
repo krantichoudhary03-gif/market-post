@@ -229,7 +229,7 @@ def make(cfg, data, folder, speak=voice.speak):
 	cmd += ["-filter_complex", ";".join(chain), "-map", "[v]", "-map", amap,
 			"-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-r", "30",
 			"-c:a", "aac", "-b:a", "128k", "-t", f"{total:.2f}", "-movflags", "+faststart", str(folder / "reel.mp4")]
-	subprocess.run(cmd, check=True)
+	subprocess.run(cmd, check=True, timeout=600)
 	for p in frames:
 		p.unlink()
 	for path, _ in clips:
