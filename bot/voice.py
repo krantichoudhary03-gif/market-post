@@ -1,10 +1,10 @@
 """Hindi voice-over and background music for the daily Reel.
 Voice: free Microsoft neural voices via edge-tts. Music: a soft beat made in code (no copyright).
 If the voice service fails, the Reel still goes out with just the music."""
-import asyncio
 import math
 import re
 import subprocess
+import sys
 import wave
 
 from .text import inr
@@ -85,16 +85,18 @@ def duration(ffmpeg, path):
 
 
 def speak(lines, folder, ffmpeg, voice=DEFAULT):
-	"""Writes voice_<i>.mp3 per line; returns list of (path, seconds)."""
-	import edge_tts
+	"""Writes voice_<i>.mp3 per line; returns list of (path, seconds).
+	Each line runs in its own process with a hard time limit, so a stuck voice service
+	can never hold up the day's posts (31 Dec and 1 Jan runs hung here)."""
 	name = VOICES.get(voice, voice)
-
-	async def run():
-		for i, t in enumerate(lines):
-			await edge_tts.Communicate(t, name, rate="+22%", pitch="+2Hz").save(str(folder / f"voice_{i}.mp3"))
-
-	asyncio.run(asyncio.wait_for(run(), timeout=120))
-	return [(folder / f"voice_{i}.mp3", duration(ffmpeg, folder / f"voice_{i}.mp3")) for i in range(len(lines))]
+	out = []
+	for i, t in enumerate(lines):
+		path = folder / f"voice_{i}.mp3"
+		subprocess.run([sys.executable, "-m", "edge_tts", f"--voice={name}", "--rate=+22%", "--pitch=+2Hz",
+						f"--text={t}", f"--write-media={path}"], check=True, timeout=45,
+					   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+		out.append((path, duration(ffmpeg, path)))
+	return out
 
 
 def music(seconds, path, bpm=100, sr=44100):
