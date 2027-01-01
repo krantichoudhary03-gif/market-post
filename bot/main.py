@@ -17,6 +17,7 @@ import yaml
 from . import captions, close_wait, facebook, fii, instagram, market_data, publisher, slide_pages
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.stdout.reconfigure(line_buffering=True)  # show every log line live, even if a run gets stopped
 
 
 def output(key, value):
