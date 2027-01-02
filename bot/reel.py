@@ -5,7 +5,7 @@ import subprocess
 from PIL import Image, ImageDraw
 
 from . import slides, voice
-from .page_cover import all_stocks
+from .page_cover import all_stocks, movers
 from .slides import AMBER, CARD, CARD2, LINE, MUTED, TEXT, Slide, soft, tone
 from .text import date_text, inr, mood, pct, signed
 
@@ -33,7 +33,38 @@ class Card(Slide):
 
 
 def hook(cfg, data):
-	"""First card: the one number people care about, big, so they stop scrolling."""
+	"""First card: the day's biggest stock move, big, so people stop scrolling. Nifty just below."""
+	top, _ = movers(data)
+	if not top:
+		return index_hook(cfg, data)
+	c = Card(cfg, data["date"])
+	p = top["pct"]
+	c.text(540, 280, "AAJ KA TOP MOVER", 44, "SemiBold", AMBER, anchor="mm")
+	name = c.fit(top["name"], 92, "Bold", 940)
+	c.text(540, 420, name, 92, "Bold", TEXT, anchor="mm")
+	c.rect(80, 520, 1000, 900, soft(p), r=40)
+	w = c.width(pct(p), 190, "Bold")
+	x0 = 540 - (110 + 30 + w) / 2
+	c.arrow(x0, 660, 110, p >= 0, tone(p))
+	c.text(x0 + 140, 710, pct(p), 190, "Bold", tone(p), anchor="lm")
+	c.text(540, 1010, "Aur Nifty ka kya haal?", 60, "Bold", TEXT, anchor="mm")
+	n = data["indices"]["Nifty 50"]
+	c.rect(80, 1090, 1000, 1290, CARD)
+	c.text(130, 1190, "NIFTY 50", 44, "SemiBold", MUTED, anchor="lm")
+	c.text(950, 1160, pct(n["pct"]), 64, "Bold", tone(n["pct"]), anchor="rm")
+	c.text(950, 1235, inr(n["close"]), 34, "Medium", MUTED, anchor="rm")
+	c.text(540, 1380, "Sound on karke suno", 40, "Medium", MUTED, anchor="mm")
+	others = [(k, v) for k, v in data["indices"].items() if k != "Nifty 50"]
+	for i, (nm, ix) in enumerate(others[:2]):
+		x1 = 80 + i * 470
+		c.rect(x1, 1460, x1 + 450, 1660, CARD)
+		c.text(x1 + 225, 1520, nm, 36, "Medium", MUTED, anchor="mm")
+		c.text(x1 + 225, 1595, pct(ix["pct"]), 60, "Bold", tone(ix["pct"]), anchor="mm")
+	return c
+
+
+def index_hook(cfg, data):
+	"""Older first card (Nifty %), used if there is no stock list today."""
 	c = Card(cfg, data["date"])
 	n = data["indices"]["Nifty 50"]
 	p = n["pct"]
@@ -170,7 +201,7 @@ def make(cfg, data, folder, speak=voice.speak):
 	clips = []
 	who = cfg.get("reel_voice", voice.DEFAULT)
 	try:
-		clips = speak(voice.script(data, all_stocks(data)[0]), folder, ff, who)
+		clips = speak(voice.script(data, *movers(data)), folder, ff, who)
 		durs = [max(sec + 0.35, 2.4) for _, sec in clips]
 		print(f"Voice-over ready ({sum(sec for _, sec in clips):.1f} s)")
 	except Exception as e:  # no voice today: keep the Reel, silent
