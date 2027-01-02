@@ -22,8 +22,12 @@ def _n(x):
 	return inr(abs(x), 0)
 
 
-def hook_line(data):
+def hook_line(data, mover=None):
 	"""Hinglish lines: Hindi words in Devanagari, English words in Latin, so both sound natural."""
+	if mover:
+		up = mover["pct"] >= 0
+		return (f"आज {mover['name']} {_p(mover['pct'])} percent {'उछला' if up else 'टूटा'}! "
+				"और Nifty का क्या हाल रहा? चलिए देखते हैं।")
 	p = data["indices"]["Nifty 50"]["pct"]
 	if p <= -1:
 		s = f"आज market में भारी selling! Nifty पूरे {_p(p)} percent टूटा।"
@@ -65,17 +69,22 @@ def sector_line(data):
 	return f"Sectors में {best['name']} सबसे आगे रहा, और {worst['name']} सबसे पीछे।"
 
 
-def outro_line(data, star=None):
-	s = f"आज का hero रहा {star['name']}, {_p(star['pct'])} percent ऊपर! " if star else ""
+def outro_line(data, other=None):
+	s = ""
+	if other:
+		if other["pct"] >= 0:
+			s = f"और आज का hero रहा {other['name']}, {_p(other['pct'])} percent ऊपर! "
+		else:
+			s = f"और सबसे ज़्यादा गिरा {other['name']}, {_p(other['pct'])} percent नीचे। "
 	return s + "कल market कैसा रहेगा? Comment करो, और follow करो!"
 
 
-def script(data, star=None):
+def script(data, mover=None, other=None):
 	"""One line per Reel card: hook, each index, sectors (if any), outro."""
-	lines = [hook_line(data)] + index_lines(data)
+	lines = [hook_line(data, mover)] + index_lines(data)
 	if data["sectors"]:
 		lines.append(sector_line(data))
-	return lines + [outro_line(data, star if star and star["pct"] > 0 else None)]
+	return lines + [outro_line(data, other)]
 
 
 def duration(ffmpeg, path):
