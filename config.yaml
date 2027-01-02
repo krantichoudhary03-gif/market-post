@@ -16,6 +16,10 @@ instagram_user_id: "17841435249906140"
 # carousel = 5 photos ek swipe post mein + roz ek Reel + ek Story (17 Dec 2026 se)
 # single   = har photo alag post
 post_style: carousel
+# 2 Jan 2027 se: feed pe roz sirf Reel; 5 photos + FII/DII Story mein jaate hain.
+# Carousel ya FII photo feed pe wapas chahiye to true kar do.
+carousel_on_feed: false
+fii_on_feed: false
 
 # Ek post ke baad agli post kitne minute baad jaye (5 posts ek saath spam jaisi lagti hain)
 minutes_between_posts: 0.17   # about 10 seconds between the 5 posts
