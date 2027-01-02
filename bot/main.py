@@ -52,7 +52,7 @@ def build():
 	past = today < market_data.today_ist()
 	folder = day_dir(today)
 	done = read_done(folder)
-	if "carousel" in done or len(done) >= len(slide_pages.POSTS):
+	if "carousel" in done or "reel" in done or len(done) >= len(slide_pages.POSTS):
 		output("status", "already_posted")
 		return
 	dry = os.environ.get("DRY_RUN", "").lower() == "true" or cfg.get("dry_run")
@@ -112,6 +112,8 @@ def publish():
 	if cfg.get("post_style") == "carousel" and not os.environ.get("POST_KIND"):
 		return publisher.daily(folder, base, token, ig_id, cfg)
 	gap = float(cfg.get("minutes_between_posts", 2)) * 60
+	# FII/DII goes to Stories from 2 Jan 2027 (feed photos only reached followers); fii_on_feed: true brings it back
+	as_story = os.environ.get("POST_KIND") == "fii" and not cfg.get("fii_on_feed", False)
 	done = read_done(folder)
 	first = True
 	for photo in photos:
@@ -130,15 +132,19 @@ def publish():
 			time.sleep(gap)
 		first = False
 		caption = photo.with_suffix(".txt").read_text(encoding="utf-8")
-		media_id, link = instagram.post_image(token, url, caption, ig_id)
+		if as_story:
+			media_id, link = instagram.post_story(token, url, ig_id)
+		else:
+			media_id, link = instagram.post_image(token, url, caption, ig_id)
 		done[key] = {"media_id": media_id, "link": link,
 					 "posted_at": dt.datetime.now(market_data.IST).isoformat(timespec="seconds")}
 		# save after every post, so a re-run never posts the same photo twice
 		(folder / "published.json").write_text(json.dumps(done, indent=2), encoding="utf-8")
 		print(f"{photo.name}: posted {link}", flush=True)
-	facebook.share([(p.stem.split("_", 1)[1], lambda pid, pt, p=p: facebook.post_photos(
-		pid, pt, [f"{base}/{p.name}"], p.with_suffix(".txt").read_text(encoding="utf-8"))) for p in photos],
-		folder, token, ig_id, cfg)
+	facebook.share([(p.stem.split("_", 1)[1], (lambda pid, pt, p=p: facebook.post_story(pid, pt, f"{base}/{p.name}"))
+					if as_story else (lambda pid, pt, p=p: facebook.post_photos(
+						pid, pt, [f"{base}/{p.name}"], p.with_suffix(".txt").read_text(encoding="utf-8"))))
+					for p in photos], folder, token, ig_id, cfg)
 	print(f"Done: {len(done)} posts today.")
 
 
