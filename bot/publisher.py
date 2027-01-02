@@ -1,4 +1,5 @@
-"""Daily bundle: one 5-photo carousel, one Reel and one Story (post_style: carousel in config.yaml)."""
+"""Daily bundle. Feed: one Reel (from 2 Jan 2027; set carousel_on_feed: true in config.yaml to also post
+the 5-photo carousel). Stories: the poll picture plus the 5 photos."""
 import datetime as dt
 import json
 import time
@@ -32,15 +33,22 @@ def daily(folder, base, token, ig_id, cfg=None):
 	done_file = folder / "published.json"
 	done = json.loads(done_file.read_text()) if done_file.exists() else {}
 	photos = sorted(folder.glob("[0-9]_*.jpg"))
-	jobs = [
-		("carousel", lambda: instagram.post_carousel(
+	reel_ok = (folder / "reel.mp4").exists()
+	on_feed = cfg.get("carousel_on_feed", False) or not reel_ok  # no Reel today: carousel keeps the feed alive
+	jobs = []
+	if on_feed:
+		jobs.append(("carousel", lambda: instagram.post_carousel(
 			token, [f"{base}/{p.name}" for p in photos], (folder / "carousel.txt").read_text(encoding="utf-8"), ig_id),
-		 [f"{base}/{p.name}" for p in photos]),
+			[f"{base}/{p.name}" for p in photos]))
+	jobs += [
 		("reel", lambda: instagram.post_reel(
 			token, f"{base}/reel.mp4", (folder / "reel.txt").read_text(encoding="utf-8"), ig_id, folder / "reel.mp4"),
 		 [f"{base}/reel.mp4"]),
 		("story", lambda: instagram.post_story(token, f"{base}/story.jpg", ig_id), [f"{base}/story.jpg"]),
 	]
+	if not on_feed:
+		jobs += [(f"story_{p.stem}", lambda p=p: instagram.post_story(token, f"{base}/{p.name}", ig_id),
+				  [f"{base}/{p.name}"]) for p in photos]
 	failed = []
 	for key, post, files in jobs:
 		if key in done:
@@ -63,14 +71,19 @@ def daily(folder, base, token, ig_id, cfg=None):
 		done_file.write_text(json.dumps(done, indent=2), encoding="utf-8")
 		print(f"{key}: posted {link}", flush=True)
 		time.sleep(10)
-	fb_jobs = [("carousel", lambda pid, pt: facebook.post_photos(
-		pid, pt, [f"{base}/{p.name}" for p in photos], (folder / "carousel.txt").read_text(encoding="utf-8")))]
-	if (folder / "reel.mp4").exists():
+	fb_jobs = []
+	if on_feed:
+		fb_jobs.append(("carousel", lambda pid, pt: facebook.post_photos(
+			pid, pt, [f"{base}/{p.name}" for p in photos], (folder / "carousel.txt").read_text(encoding="utf-8"))))
+	if reel_ok:
 		fb_jobs.append(("reel", lambda pid, pt: facebook.post_reel(
 			pid, pt, folder / "reel.mp4", (folder / "reel.txt").read_text(encoding="utf-8"))))
 	if (folder / "story.jpg").exists():
 		fb_jobs.append(("story", lambda pid, pt: facebook.post_story(pid, pt, f"{base}/story.jpg")))
+	if not on_feed:
+		fb_jobs += [(f"story_{p.stem}", lambda pid, pt, p=p: facebook.post_story(pid, pt, f"{base}/{p.name}"))
+					for p in photos]
 	facebook.share(fb_jobs, folder, token, ig_id, cfg or {})
 	if failed:
 		raise SystemExit("Not posted: " + " | ".join(failed))
-	print("Done: carousel, Reel and Story posted.")
+	print("Done: today's posts are up.")
