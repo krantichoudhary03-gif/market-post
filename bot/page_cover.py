@@ -45,3 +45,13 @@ def all_stocks(data):
 				seen.add(x["symbol"])
 				everyone.append(x)
 	return sorted(everyone, key=lambda x: x["pct"], reverse=True)
+
+
+def movers(data):
+	"""The day's biggest mover (up or down) and the biggest one the other way."""
+	s = all_stocks(data)
+	if not s:
+		return None, None
+	top = max(s, key=lambda x: abs(x["pct"]))
+	other = s[-1] if top is s[0] else s[0]
+	return top, other
